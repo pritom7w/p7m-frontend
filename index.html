@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>P7M OMNI | LIVE</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-white p-10 font-sans">
+    <h1 class="text-4xl font-bold mb-10 text-cyan-400">P7M OMNI LIVE</h1>
+    <div id="logs" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        </div>
+
+    <script>
+        const supabase = supabase.createClient('https://udcxtupppnuhprocloyi.supabase.co', 'sb_publishable_AYjH9uTSTo026yHni97KGA_srQVH-hX');
+
+        async function loadLogs() {
+            const { data } = await supabase.from('delivery_logs').select('*').order('created_at', { ascending: false });
+            render(data);
+        }
+
+        function render(data) {
+            const container = document.getElementById('logs');
+            container.innerHTML = data.map(log => `
+                <div class="bg-white/5 border border-white/10 p-6 rounded-2xl backdrop-blur-md">
+                    <p class="text-[10px] text-slate-500 uppercase">${log.target_email}</p>
+                    <h3 class="text-lg font-bold truncate">${log.subject}</h3>
+                    <div class="mt-4 flex gap-2">
+                        <span class="text-[10px] px-2 py-1 bg-emerald-500/20 text-emerald-400 rounded">SPF: ${log.spf_status}</span>
+                        <span class="text-[10px] px-2 py-1 bg-blue-500/20 text-blue-400 rounded">DKIM: ${log.dkim_status}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Real-time Update
+        supabase.channel('custom-all-channel')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'delivery_logs' }, (payload) => {
+            loadLogs(); // Refresh the list when a new email arrives!
+        }).subscribe();
+
+        loadLogs();
+    </script>
+</body>
+</html>
