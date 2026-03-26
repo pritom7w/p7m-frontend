@@ -2,44 +2,119 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>P7M OMNI | LIVE</title>
+    <title>P7M OMNI | GALAXY EDITION</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            background: radial-gradient(circle at center, #0a0a2e 0%, #000000 100%);
+            overflow-x: hidden;
+        }
+        /* Animated Galaxy Stars */
+        .stars {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: url('https://www.transparenttextures.com/patterns/stardust.png');
+            z-index: -1;
+            animation: move-stars 100s linear infinite;
+        }
+        @keyframes move-stars {
+            from { background-position: 0 0; }
+            to { background-position: 1000px 1000px; }
+        }
+        /* Rainbow Geometry Border */
+        .rainbow-card {
+            position: relative;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            padding: 2px; /* Border thickness */
+            transition: transform 0.3s ease;
+        }
+        .rainbow-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border-radius: 20px;
+            padding: 2px; 
+            background: linear-gradient(45deg, #ff0000, #ff7300, #fffb00, #48ff00, #00ffd5, #002bff, #7a00ff, #ff00c8, #ff0000);
+            background-size: 400%;
+            z-index: -1;
+            animation: rainbow-glow 20s linear infinite;
+            filter: blur(5px);
+        }
+        @keyframes rainbow-glow {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+    </style>
 </head>
-<body class="bg-slate-950 text-white p-10 font-sans">
-    <h1 class="text-4xl font-bold mb-10 text-cyan-400">P7M OMNI LIVE</h1>
-    <div id="logs" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+<body class="text-white min-h-screen p-8">
+    <div class="stars"></div>
+    
+    <header class="text-center mb-16">
+        <h1 class="text-6xl font-black italic tracking-tighter bg-gradient-to-r from-cyan-400 via-purple-500 to-pink-500 bg-clip-text text-transparent drop-shadow-[0_0_15px_rgba(255,255,255,0.3)]">
+            P7M OMNI LIVE
+        </h1>
+        <p class="text-slate-400 mt-4 font-mono tracking-widest">GALAXY MONITORING SYSTEM ACTIVE</p>
+    </header>
+
+    <div id="logs" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
         </div>
 
     <script>
-        const supabase = supabase.createClient('https://udcxtupppnuhprocloyi.supabase.co', 'sb_publishable_AYjH9uTSTo026yHni97KGA_srQVH-hX');
+        const supabaseUrl = 'https://udcxtupppnuhprocloyi.supabase.co';
+        const supabaseKey = 'sb_publishable_AYjH9uTSTo026yHni97KGA_srQVH-hX';
+        const sb = supabase.createClient(supabaseUrl, supabaseKey);
 
-        async function loadLogs() {
-            const { data } = await supabase.from('delivery_logs').select('*').order('created_at', { ascending: false });
-            render(data);
+        async function fetchLogs() {
+            const { data, error } = await sb.from('delivery_logs').select('*').order('created_at', { ascending: false });
+            if (data) render(data);
         }
 
         function render(data) {
             const container = document.getElementById('logs');
+            if (data.length === 0) {
+                container.innerHTML = `<div class="col-span-full text-center py-20 bg-white/5 rounded-3xl border border-white/10">
+                    <p class="text-2xl font-bold animate-pulse text-cyan-300">Warping to Galaxy... Waiting for Mail</p>
+                </div>`;
+                return;
+            }
             container.innerHTML = data.map(log => `
-                <div class="bg-white/5 border border-white/10 p-6 rounded-2xl backdrop-blur-md">
-                    <p class="text-[10px] text-slate-500 uppercase">${log.target_email}</p>
-                    <h3 class="text-lg font-bold truncate">${log.subject}</h3>
-                    <div class="mt-4 flex gap-2">
-                        <span class="text-[10px] px-2 py-1 bg-emerald-500/20 text-emerald-400 rounded">SPF: ${log.spf_status}</span>
-                        <span class="text-[10px] px-2 py-1 bg-blue-500/20 text-blue-400 rounded">DKIM: ${log.dkim_status}</span>
+                <div class="rainbow-card hover:scale-105">
+                    <div class="bg-black/80 rounded-[18px] p-6 h-full">
+                        <div class="flex justify-between items-start mb-4">
+                            <span class="text-[10px] font-mono text-cyan-400 bg-cyan-900/30 px-2 py-1 rounded border border-cyan-500/30">
+                                ${log.target_email}
+                            </span>
+                            <div class="w-3 h-3 bg-green-500 rounded-full shadow-[0_0_10px_#22c55e] animate-pulse"></div>
+                        </div>
+                        
+                        <h2 class="text-xl font-bold text-white mb-2 truncate">${log.subject}</h2>
+                        <p class="text-xs text-slate-400 mb-6 italic">From: ${log.sender}</p>
+                        
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-white/5 border border-white/10 p-2 rounded-xl text-center">
+                                <p class="text-[8px] text-slate-500 uppercase">SPF Status</p>
+                                <p class="text-xs font-black ${log.spf_status === 'PASS' ? 'text-green-400' : 'text-red-400'}">${log.spf_status}</p>
+                            </div>
+                            <div class="bg-white/5 border border-white/10 p-2 rounded-xl text-center">
+                                <p class="text-[8px] text-slate-500 uppercase">DKIM Status</p>
+                                <p class="text-xs font-black ${log.dkim_status === 'PASS' ? 'text-green-400' : 'text-red-400'}">${log.dkim_status}</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
             `).join('');
         }
 
-        // Real-time Update
-        supabase.channel('custom-all-channel')
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'delivery_logs' }, (payload) => {
-            loadLogs(); // Refresh the list when a new email arrives!
+        // Real-time Update Logic
+        sb.channel('any').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'delivery_logs' }, () => {
+            fetchLogs();
         }).subscribe();
 
-        loadLogs();
+        fetchLogs();
     </script>
 </body>
 </html>
