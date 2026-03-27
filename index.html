@@ -10,7 +10,6 @@
         .stars { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: url('https://www.transparenttextures.com/patterns/stardust.png'); z-index: -1; animation: move-stars 150s linear infinite; opacity: 0.5; }
         @keyframes move-stars { from { background-position: 0 0; } to { background-position: 1000px 1000px; } }
         
-        /* Rainbow Glow Card */
         .mailbox-card {
             background: rgba(255, 255, 255, 0.03);
             backdrop-filter: blur(10px);
@@ -23,7 +22,6 @@
         }
         .mailbox-card:hover { transform: translateY(-5px); border-color: rgba(6, 182, 212, 0.5); box-shadow: 0 0 30px rgba(6, 182, 212, 0.2); }
         
-        /* Rainbow Animated Border Bottom */
         .rainbow-line { height: 3px; width: 100%; background: linear-gradient(90deg, #ff0000, #ff7300, #fffb00, #48ff00, #00ffd5, #002bff, #7a00ff, #ff00c8, #ff0000); background-size: 400%; animation: rainbow-move 10s linear infinite; margin-top: 10px; border-radius: 2px; }
         @keyframes rainbow-move { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
         
@@ -46,6 +44,7 @@
         </div>
 
     <script>
+        // Project ID: udcxtupppnuhprocloyi
         const supabaseUrl = 'https://udcxtupppnuhprocloyi.supabase.co';
         const supabaseKey = 'sb_publishable_AYjH9uTSTo026yHni97KGA_srQVH-hX';
         const sb = supabase.createClient(supabaseUrl, supabaseKey);
@@ -58,42 +57,66 @@
         ];
 
         async function updateDashboard() {
-            const { data: allLogs } = await sb.from('delivery_logs').select('*').order('created_at', { ascending: false });
+            // Optimization: Fetch only what we need and handle errors
+            const { data: allLogs, error } = await sb
+                .from('delivery_logs')
+                .select('target_email, subject, spf_status')
+                .order('created_at', { ascending: false });
+            
+            if (error) {
+                console.error("Dashboard Sync Error:", error.message);
+                return;
+            }
             
             const grid = document.getElementById('mailbox-grid');
             grid.innerHTML = myMails.map(email => {
-                // Filter logs for THIS specific email
-                const mailLogs = allLogs ? allLogs.filter(l => l.target_email === email).slice(0, 5) : [];
+                // Optimized Filter: Case-insensitive match to handle Gmail variations
+                const mailLogs = allLogs ? allLogs.filter(l => 
+                    l.target_email.toLowerCase().trim() === email.toLowerCase().trim()
+                ).slice(0, 5) : [];
                 
                 return `
                     <div class="mailbox-card">
                         <div class="flex items-center gap-2 mb-2">
-                            <div class="p-1.5 bg-cyan-500/10 rounded-lg"><svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg></div>
+                            <div class="p-1.5 bg-cyan-500/10 rounded-lg">
+                                <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                                </svg>
+                            </div>
                             <h3 class="text-[10px] font-bold text-slate-400 truncate w-full">${email.split('@')[0]}</h3>
                         </div>
                         <div class="text-[9px] text-slate-600 font-mono mb-4 truncate">${email}</div>
                         
                         <div class="space-y-1 min-h-[120px]">
-                            <p class="text-[9px] font-black text-cyan-500/50 uppercase tracking-widest mb-2">Last 5 History</p>
+                            <p class="text-[9px] font-black text-cyan-500/50 uppercase tracking-widest mb-2">Recent Logs</p>
                             ${mailLogs.length > 0 ? mailLogs.map(log => `
                                 <div class="history-item flex justify-between gap-2">
-                                    <span class="truncate w-2/3 text-slate-300 font-medium">${log.subject}</span>
-                                    <span class="text-[8px] ${log.spf_status === 'PASS' ? 'text-emerald-500' : 'text-rose-500'} font-black">${log.spf_status}</span>
+                                    <span class="truncate w-2/3 text-slate-300 font-medium">${log.subject || 'No Subject'}</span>
+                                    <span class="text-[8px] ${(log.spf_status || '').toUpperCase() === 'PASS' ? 'text-emerald-500' : 'text-rose-500'} font-black">${log.spf_status || 'FAIL'}</span>
                                 </div>
-                            `).join('') : '<p class="text-[9px] text-slate-700 italic mt-4">No data yet...</p>'}
+                            `).join('') : '<p class="text-[9px] text-slate-700 italic mt-4">Waiting for mail...</p>'}
                         </div>
-                        
                         <div class="rainbow-line"></div>
                     </div>
                 `;
             }).join('');
         }
 
-        // Real-time Update
-        sb.channel('db-changes').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'delivery_logs' }, () => {
-            updateDashboard();
-        }).subscribe();
+        // Improved Realtime Listener with error handling
+        const channel = sb.channel('p7m-realtime')
+            .on('postgres_changes', { 
+                event: '*', 
+                schema: 'public', 
+                table: 'delivery_logs' 
+            }, () => {
+                console.log("Realtime Update Received 🚀");
+                updateDashboard();
+            })
+            .subscribe((status) => {
+                if (status === 'SUBSCRIBED') console.log('Listening for live emails...');
+            });
 
+        // Initial Load
         updateDashboard();
     </script>
 </body>
